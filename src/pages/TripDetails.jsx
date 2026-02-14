@@ -14,7 +14,6 @@ import {
     MapPin,
     ExternalLink,
     Share2,
-    ArrowDownUp,
     Plane,
     ArrowRight,
     X,
@@ -45,19 +44,24 @@ export default function TripDetails() {
         }
     }, [trip]);
 
-    // Cálculo do Total Estimado
+    // 💰 CÁLCULO DO TOTAL ESTIMADO
     const totalUberCost = useMemo(() => {
         let total = 0;
+
+        // 1. Transfer (Ida + Volta)
         if (airportRoute?.distance) {
             const transferPrice = estimateUber(airportRoute.distance);
-            total += transferPrice * 2;
+            total += transferPrice * 2; // Soma Ida e Volta
         }
+
+        // 2. Passeios (Ida + Volta)
         trip?.tours.forEach((tour) => {
             if (tour.distance) {
                 const tourPrice = estimateUber(tour.distance);
-                total += tourPrice * 2;
+                total += tourPrice * 2; // Soma Ida e Volta
             }
         });
+
         return total;
     }, [airportRoute, trip?.tours]);
 
@@ -67,6 +71,38 @@ export default function TripDetails() {
         );
 
     // --- FUNÇÕES ---
+
+    // 🚗 FUNÇÃO UBER AVANÇADA
+    function openUberCustom(fromObj, toObj) {
+        if (!fromObj.lat || !toObj.lat) {
+            alert("Coordenadas incompletas.");
+            return;
+        }
+
+        const pickupData = {
+            addressLine1: fromObj.address.split(",")[0],
+            addressLine2: fromObj.address,
+            source: "SEARCH",
+            latitude: Number(fromObj.lat),
+            longitude: Number(fromObj.lon),
+            provider: "uber_places",
+        };
+
+        const dropoffData = {
+            addressLine1: toObj.address.split(",")[0],
+            addressLine2: toObj.address,
+            source: "SEARCH",
+            latitude: Number(toObj.lat),
+            longitude: Number(toObj.lon),
+            provider: "uber_places",
+        };
+
+        const pickupEncoded = encodeURIComponent(JSON.stringify(pickupData));
+        const dropoffEncoded = encodeURIComponent(JSON.stringify(dropoffData));
+        const uberUrl = `https://m.uber.com/go/product-selection?pickup=${pickupEncoded}&drop[0]=${dropoffEncoded}`;
+
+        window.open(uberUrl, "_blank");
+    }
 
     const showRouteOnMap = (routeType, tourId = null) => {
         if (routeType === "airport") {
@@ -137,11 +173,6 @@ export default function TripDetails() {
         setIsPanelOpen(false);
     }
 
-    function openUberCustom(fromLat, fromLon, toLat, toLon, destinationName) {
-        const uberUrl = `https://m.uber.com/ul/?action=setPickup&client_id=YOUR_ID&pickup[latitude]=${fromLat}&pickup[longitude]=${fromLon}&pickup[nickname]=Origem&dropoff[latitude]=${toLat}&dropoff[longitude]=${toLon}&dropoff[nickname]=${encodeURIComponent(destinationName)}`;
-        window.open(uberUrl, "_blank");
-    }
-
     function shareOnWhatsApp() {
         let message = `Roteiro: ${trip.title}\n\n`;
         message += `Hotel: ${trip.hotel.address}\n`;
@@ -160,15 +191,6 @@ export default function TripDetails() {
             `https://wa.me/?text=${encodeURIComponent(message)}`,
             "_blank",
         );
-    }
-
-    function optimizeRoute() {
-        const sortedTours = [...trip.tours].sort((a, b) => {
-            if (!a.distance) return 1;
-            if (!b.distance) return -1;
-            return a.distance - b.distance;
-        });
-        updateTrip({ ...trip, tours: sortedTours });
     }
 
     return (
@@ -256,14 +278,14 @@ export default function TripDetails() {
                     </div>
 
                     <div className="flex-1 overflow-y-auto px-5 pb-5 no-scrollbar">
-                        {/* 🛫 LOGÍSTICA & TRANSFER */}
+                        {/* 🛫 LOGÍSTICA & TRANSFER (Restaurado para mostrar as duas vias) */}
                         {isPanelOpen && trip.airport && (
                             <div className="mb-6 border-b border-gray-100 pb-4">
                                 <h2 className="text-sm font-bold text-gray-400 uppercase mb-3 flex items-center gap-2">
                                     <Plane size={14} /> Logística & Transfer
                                 </h2>
                                 <div className="grid gap-3">
-                                    {/* CHEGADA: Aeroporto -> Hotel */}
+                                    {/* 1. Chegada: Aeroporto -> Hotel */}
                                     <div
                                         onClick={() =>
                                             showRouteOnMap("airport")
@@ -276,7 +298,6 @@ export default function TripDetails() {
                                                 <ArrowRight size={14} />{" "}
                                                 <span>Hotel</span>
                                             </div>
-                                            {/* Cor trocada para cinza escuro/preto */}
                                             {airportRoute ? (
                                                 <div className="text-xs text-gray-700 mt-1 flex gap-2">
                                                     <span>
@@ -304,11 +325,16 @@ export default function TripDetails() {
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 openUberCustom(
-                                                    trip.airport.lat,
-                                                    trip.airport.lon,
-                                                    trip.hotel.lat,
-                                                    trip.hotel.lon,
-                                                    "Meu Hotel",
+                                                    {
+                                                        lat: trip.airport.lat,
+                                                        lon: trip.airport.lon,
+                                                        address: "Aeroporto",
+                                                    },
+                                                    {
+                                                        lat: trip.hotel.lat,
+                                                        lon: trip.hotel.lon,
+                                                        address: "Meu Hotel",
+                                                    },
                                                 );
                                             }}
                                             className="bg-black text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-gray-800 flex flex-col items-center min-w-[80px]"
@@ -325,7 +351,7 @@ export default function TripDetails() {
                                         </button>
                                     </div>
 
-                                    {/* SAÍDA: Hotel -> Aeroporto */}
+                                    {/* 2. Partida: Hotel -> Aeroporto */}
                                     <div
                                         onClick={() =>
                                             showRouteOnMap("airport")
@@ -338,7 +364,6 @@ export default function TripDetails() {
                                                 <ArrowRight size={14} />{" "}
                                                 <span>Aeroporto</span>
                                             </div>
-                                            {/* Cor trocada para cinza escuro/preto */}
                                             {airportRoute ? (
                                                 <div className="text-xs text-gray-700 mt-1 flex gap-2">
                                                     <span>
@@ -366,11 +391,16 @@ export default function TripDetails() {
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 openUberCustom(
-                                                    trip.hotel.lat,
-                                                    trip.hotel.lon,
-                                                    trip.airport.lat,
-                                                    trip.airport.lon,
-                                                    "Aeroporto",
+                                                    {
+                                                        lat: trip.hotel.lat,
+                                                        lon: trip.hotel.lon,
+                                                        address: "Meu Hotel",
+                                                    },
+                                                    {
+                                                        lat: trip.airport.lat,
+                                                        lon: trip.airport.lon,
+                                                        address: "Aeroporto",
+                                                    },
                                                 );
                                             }}
                                             className="bg-black text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-gray-800 flex flex-col items-center min-w-[80px]"
@@ -392,7 +422,6 @@ export default function TripDetails() {
 
                         {isPanelOpen && (
                             <div className="mb-6">
-                                {/* Título Alterado */}
                                 <h2 className="text-lg font-bold text-gray-800 mb-3">
                                     Adicionar Passeio
                                 </h2>
@@ -438,14 +467,7 @@ export default function TripDetails() {
                                         {trip.tours.length}
                                     </span>
                                 </div>
-                                {trip.tours.length > 1 && (
-                                    <button
-                                        onClick={optimizeRoute}
-                                        className="text-xs text-blue-600 flex items-center gap-1 hover:underline"
-                                    >
-                                        <ArrowDownUp size={14} /> Reordenar
-                                    </button>
-                                )}
+                                {/* Reordenar removido daqui */}
                             </div>
 
                             {trip.tours.map((tour) => (
@@ -506,16 +528,26 @@ export default function TripDetails() {
                                             </span>
                                         </div>
                                     )}
+
                                     {!tour.completed && tour.distance && (
                                         <button
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 openUberCustom(
-                                                    trip.hotel.lat,
-                                                    trip.hotel.lon,
-                                                    tour.lat,
-                                                    tour.lon,
-                                                    tour.title,
+                                                    {
+                                                        lat: trip.hotel.lat,
+                                                        lon: trip.hotel.lon,
+                                                        address:
+                                                            trip.hotel.address,
+                                                    },
+                                                    {
+                                                        lat: tour.lat,
+                                                        lon: tour.lon,
+                                                        address:
+                                                            tour.title +
+                                                            " " +
+                                                            tour.address,
+                                                    },
                                                 );
                                             }}
                                             className="ml-9 flex items-center justify-center gap-2 bg-black text-white py-2 px-4 rounded-lg text-sm font-medium hover:bg-gray-800 shadow-lg w-fit"
@@ -533,7 +565,7 @@ export default function TripDetails() {
                                 </div>
                             ))}
 
-                            {/* CARD DE TOTAL ESTIMADO (Lá embaixo) */}
+                            {/* 💰 CARD DE TOTAL ESTIMADO (Soma Transfer + Passeios) */}
                             {totalUberCost > 0 && (
                                 <div className="mt-8 bg-gradient-to-r from-gray-900 to-gray-800 rounded-2xl p-5 text-white shadow-xl flex items-center justify-between">
                                     <div className="flex items-center gap-3">
