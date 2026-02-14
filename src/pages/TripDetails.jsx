@@ -72,36 +72,68 @@ export default function TripDetails() {
 
     // --- FUNÇÕES ---
 
-    // 🚗 FUNÇÃO UBER AVANÇADA
+    // 🚗 FUNÇÃO UBER HÍBRIDA (App no Celular / Web no PC)
     function openUberCustom(fromObj, toObj) {
         if (!fromObj.lat || !toObj.lat) {
             alert("Coordenadas incompletas.");
             return;
         }
 
-        const pickupData = {
-            addressLine1: fromObj.address.split(",")[0],
-            addressLine2: fromObj.address,
-            source: "SEARCH",
-            latitude: Number(fromObj.lat),
-            longitude: Number(fromObj.lon),
-            provider: "uber_places",
-        };
+        // Detecta se é dispositivo móvel
+        const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-        const dropoffData = {
-            addressLine1: toObj.address.split(",")[0],
-            addressLine2: toObj.address,
-            source: "SEARCH",
-            latitude: Number(toObj.lat),
-            longitude: Number(toObj.lon),
-            provider: "uber_places",
-        };
+        if (isMobile) {
+            // 📱 MOBILE: Usa o protocolo "uber://" para FORÇAR o aplicativo
+            // Aqui não usamos JSON, usamos os parâmetros nativos do App
+            const params = new URLSearchParams({
+                action: "setPickup",
 
-        const pickupEncoded = encodeURIComponent(JSON.stringify(pickupData));
-        const dropoffEncoded = encodeURIComponent(JSON.stringify(dropoffData));
-        const uberUrl = `https://m.uber.com/go/product-selection?pickup=${pickupEncoded}&drop[0]=${dropoffEncoded}`;
+                // ORIGEM
+                "pickup[latitude]": fromObj.lat,
+                "pickup[longitude]": fromObj.lon,
+                "pickup[nickname]": fromObj.address.split(",")[0], // Título (ex: Hotel)
+                "pickup[formatted_address]": fromObj.address, // Endereço completo visual
 
-        window.open(uberUrl, "_blank");
+                // DESTINO
+                "dropoff[latitude]": toObj.lat,
+                "dropoff[longitude]": toObj.lon,
+                "dropoff[nickname]": toObj.address.split(",")[0], // Título (ex: Passeio)
+                "dropoff[formatted_address]": toObj.address, // Endereço completo visual
+            });
+
+            // window.location.href funciona melhor que window.open para Deep Links
+            window.location.href = `uber://?${params.toString()}`;
+        } else {
+            // 💻 COMPUTADOR: Usa a versão Web Avançada (JSON)
+            // Mantemos essa porque no navegador Desktop ela é mais precisa
+            const pickupData = {
+                addressLine1: fromObj.address.split(",")[0],
+                addressLine2: fromObj.address,
+                source: "SEARCH",
+                latitude: Number(fromObj.lat),
+                longitude: Number(fromObj.lon),
+                provider: "uber_places",
+            };
+
+            const dropoffData = {
+                addressLine1: toObj.address.split(",")[0],
+                addressLine2: toObj.address,
+                source: "SEARCH",
+                latitude: Number(toObj.lat),
+                longitude: Number(toObj.lon),
+                provider: "uber_places",
+            };
+
+            const pickupEncoded = encodeURIComponent(
+                JSON.stringify(pickupData),
+            );
+            const dropoffEncoded = encodeURIComponent(
+                JSON.stringify(dropoffData),
+            );
+            const uberUrl = `https://m.uber.com/go/product-selection?pickup=${pickupEncoded}&drop[0]=${dropoffEncoded}`;
+
+            window.open(uberUrl, "_blank");
+        }
     }
 
     const showRouteOnMap = (routeType, tourId = null) => {
